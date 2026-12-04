@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#14233b">
+  <title>NSRIT IQAC | Academic Calendar Compliance Dashboard</title>
+
+  <!-- Google Identity Services: OAuth sign-in -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Chart.js: dashboard charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* =========================================================
+       01. DESIGN TOKENS
+       Change these values to customise the dashboard theme.
+       ========================================================= */
+    :root {
+      --navy: #14233b;
+      --navy-light: #1d3557;
+      --blue: #356ae6;
+      --blue-light: #edf3ff;
+      --green: #16845b;
+      --green-light: #e9f7f0;
+      --red: #c2414b;
+      --red-light: #fff0f0;
+      --amber: #b7791f;
+      --amber-light: #fff5df;
+      --purple: #7656c8;
+      --purple-light: #f2edff;
+      --ink: #202b3c;
+      --muted: #718096;
+      --line: #e6ebf2;
+      --surface: #ffffff;
+      --page: #f4f7fb;
+      --shadow: 0 8px 28px rgba(24, 43, 75, .07);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app-shell { max-width: 1600px; margin: auto; padding: 26px; }
+
+    /* =========================================================
+       02. HEADER
+       ========================================================= */
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 18px; margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-mark {
+      width: 52px; height: 52px; display: grid; place-items: center;
+      border-radius: 15px; color: white; font-weight: 850; font-size: 13px;
+      letter-spacing: .5px; background: linear-gradient(135deg, var(--navy), var(--blue));
+      box-shadow: 0 7px 18px rgba(53,106,230,.22);
+    }
+    .brand h1 { margin: 0; font-size: 22px; color: var(--navy); }
+    .brand p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .btn {
+      border: 1px solid var(--line); background: white; color: var(--navy);
+      border-radius: 10px; padding: 10px 14px; font-weight: 700;
+      transition: .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .btn-primary { color: white; background: var(--blue); border-color: var(--blue); }
+    .btn-dark { color: white; background: var(--navy); border-color: var(--navy); }
+    .btn-danger { color: var(--red); background: white; border-color: #f0cdd0; }
+
+    /* =========================================================
+       03. CONNECTION STATUS
+       ========================================================= */
+    .status-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 13px 16px; margin-bottom: 20px;
+      background: white; border: 1px solid var(--line); border-radius: 12px;
+      color: var(--muted); font-size: 12px;
+    }
+    .status-left { display: flex; align-items: center; gap: 9px; }
+    .status-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--amber); }
+    .status-dot.ready { background: var(--green); }
+    .status-dot.error { background: var(--red); }
+    .status-dot.loading { background: var(--blue); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+
+    /* =========================================================
+       04. SIGN-IN / SETUP PANEL
+       ========================================================= */
+    .notice {
+      display: flex; align-items: flex-start; gap: 13px;
+      padding: 16px; margin-bottom: 20px; border: 1px solid #dce7ff;
+      background: #f7faff; border-radius: 14px;
+    }
+    .notice-icon { font-size: 21px; }
+    .notice h2 { margin: 0 0 5px; font-size: 14px; color: var(--navy); }
+    .notice p { margin: 0; color: #58677c; font-size: 12px; line-height: 1.6; }
+    .notice code { color: var(--navy); background: #eaf0fa; padding: 2px 5px; border-radius: 4px; }
+
+    /* =========================================================
+       05. FILTER BAR
+       ========================================================= */
+    .filter-panel {
+      display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
+      padding: 16px; margin-bottom: 20px; background: white;
+      border: 1px solid var(--line); border-radius: var(--radius);
+    }
+    .filter-field { min-width: 160px; flex: 1 1 160px; display: grid; gap: 6px; }
+    .filter-field label {
+      color: var(--muted); font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .07em;
+    }
+    .filter-field select, .filter-field input {
+      width: 100%; border: 1px solid var(--line); border-radius: 9px;
+      padding: 10px 11px; color: var(--ink); background: #fff; outline: none;
+    }
+    .filter-field select:focus, .filter-field input:focus { border-color: var(--blue); }
+    .multi-filter { border: 1px solid var(--line); border-radius: 9px; background: #fff; padding: 9px 11px; min-height: 40px; }
+    .multi-filter summary { cursor: pointer; color: var(--ink); font-size: 13px; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+    .multi-filter summary::-webkit-details-marker { display: none; }
+    .multi-filter summary::after { content: "▾"; color: var(--muted); }
+    .checklist { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 8px 12px; padding: 12px 2px 3px; max-height: 220px; overflow: auto; }
+    .checklist label { display: flex; align-items: center; gap: 7px; cursor: pointer; color: var(--ink); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+    .checklist input { accent-color: var(--navy); width: 15px; height: 15px; }
+    .check-actions { display: flex; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+    .check-actions button { border: 0; background: transparent; color: var(--navy); font-size: 11px; font-weight: 700; padding: 3px 0; }
+    .report-scope { display: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 11px; }
+
+
+    /* =========================================================
+       06. SECTION HEADINGS AND KPI CARDS
+       ========================================================= */
+    .section-heading {
+      display: flex; justify-content: space-between; align-items: end;
+      gap: 12px; margin: 24px 0 13px;
+    }
+    .section-heading h2 { margin: 0; font-size: 17px; color: var(--navy); }
+    .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    .kpi {
+      position: relative; overflow: hidden; background: white;
+      border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 17px; box-shadow: 0 3px 14px rgba(24,43,75,.025);
+    }
+    .kpi::after {
+      content: ""; position: absolute; width: 70px; height: 70px;
+      border-radius: 50%; right: -24px; top: -24px; opacity: .08;
+      background: currentColor;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .kpi-value { margin-top: 10px; font-size: 30px; line-height: 1; font-weight: 850; color: var(--navy); }
+    .kpi-note { margin-top: 8px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .kpi.blue { color: var(--blue); }
+    .kpi.green { color: var(--green); }
+    .kpi.red { color: var(--red); }
+    .kpi.amber { color: var(--amber); }
+    .kpi.purple { color: var(--purple); }
+
+    /* =========================================================
+       07. PANELS AND CHARTS
+       ========================================================= */
+    .two-col { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .panel {
+      min-width: 0; background: white; border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 18px;
+      box-shadow: 0 3px 14px rgba(24,43,75,.025);
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .panel-head h3 { margin: 0; font-size: 14px; color: var(--navy); }
+    .panel-head span { color: var(--muted); font-size: 10px; }
+    .chart-wrap { height: 290px; position: relative; }
+    .chart-wrap.short { height: 300px; }
+    .spaced-panel { margin-top: 16px; }
+
+    /* =========================================================
+       08. TABLES
+       ========================================================= */
+    .table-wrap { width: 100%; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th {
+      padding: 11px 12px; text-align: left; color: #637187;
+      background: #f7f9fc; font-size: 10px; text-transform: uppercase;
+      letter-spacing: .06em; white-space: nowrap; position: sticky; top: 0;
+    }
+    td { padding: 12px; border-bottom: 1px solid #edf0f5; font-size: 12px; vertical-align: top; }
+    tbody tr:hover { background: #fafcff; }
+    .dept-name { font-weight: 800; color: var(--navy); }
+    .pill {
+      display: inline-block; padding: 5px 8px; border-radius: 30px;
+      font-size: 10px; font-weight: 800; white-space: nowrap;
+    }
+    .pill.completed { background: var(--green-light); color: var(--green); }
+    .pill.not-conducted { background: var(--red-light); color: var(--red); }
+    .pill.postponed { background: var(--amber-light); color: var(--amber); }
+    .pill.cancelled { background: #eef1f5; color: #687588; }
+    .progress-track { height: 7px; min-width: 90px; background: #edf1f6; border-radius: 20px; overflow: hidden; margin-top: 5px; }
+    .progress-fill { height: 100%; border-radius: 20px; background: var(--blue); }
+    .table-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .table-toolbar span { color: var(--muted); font-size: 11px; }
+    .empty-state { padding: 30px; text-align: center; color: var(--muted); }
+
+    /* =========================================================
+       09. FOOTER AND RESPONSIVE DESIGN
+       ========================================================= */
+    footer { padding: 24px 4px 8px; text-align: center; color: var(--muted); font-size: 10px; }
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .app-shell { padding: 13px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .brand h1 { font-size: 18px; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .kpi { padding: 13px; }
+      .kpi-value { font-size: 25px; }
+      .status-strip { align-items: flex-start; flex-direction: column; }
+      .chart-wrap { height: 250px; }
+    }
+    @media print {
+      body { background: white; }
+      .app-shell { max-width: none; padding: 0; }
+      .top-actions, .filter-panel, .notice .notice-actions, #signInButton { display: none !important; }
+      .report-scope { display: block !important; }
+      .panel, .kpi { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+
+<body>
+<main class="app-shell">
+
+  <!-- =======================================================
+       10. HEADER
+       ======================================================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">IQAC</div>
+      <div>
+        <h1>Academic Calendar Compliance</h1>
+        <p>NSRIT Autonomous · Academic Year 2026–27</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn" id="refreshButton" disabled>↻ Refresh Data</button>
+      <button class="btn" id="printButton">Print / PDF</button>
+      <button class="btn btn-danger" id="signOutButton" style="display:none">Sign out</button>
+      <button class="btn btn-primary" id="signInButton" disabled>Sign in with Google</button>
+    </div>
+  </header>
+
+  <!-- =======================================================
+       11. LIVE CONNECTION STATUS
+       ======================================================= -->
+  <div class="status-strip">
+    <div class="status-left">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusMessage">Initialising Google sign-in…</span>
+    </div>
+    <span id="lastUpdated">Source: NSRIT Academic Calendar Google Sheet</span>
+  </div>
+
+  <!-- =======================================================
+       12. SETUP INFORMATION
+       ======================================================= -->
+  <section class="notice" id="setupNotice">
+    <div class="notice-icon">🔐</div>
+    <div>
+      <h2>Secure access</h2>
+      <p>
+        This dashboard data is read only
+        after an authorised NSRIT Google account signs in.
+      </p>
+    
+    </div>
+  </section>
+
+  <!-- =======================================================
+       13. FILTERS
+       ======================================================= -->
+  <section class="filter-panel">
+    <div class="filter-field">
+      <label for="departmentFilter">Department / Reporting unit</label>
+      <select id="departmentFilter">
+        <option value="ALL">All departments / units</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label>Scheduled month</label>
+      <details class="multi-filter" id="monthFilter">
+        <summary id="monthFilterSummary">All months</summary>
+        <div class="checklist" id="monthCheckboxes"></div>
+        <div class="check-actions">
+          <button type="button" id="selectAllMonths">Select all</button>
+          <button type="button" id="clearMonths">Clear selection</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="filter-field">
+      <label>Activity status</label>
+      <details class="multi-filter" id="statusFilter">
+        <summary id="statusFilterSummary">All statuses</summary>
+        <div class="checklist" id="statusCheckboxes">
+          <label><input type="checkbox" value="Completed" checked> Completed</label>
+          <label><input type="checkbox" value="Not Conducted" checked> Not Conducted</label>
+          <label><input type="checkbox" value="Postponed" checked> Postponed</label>
+          <label><input type="checkbox" value="Cancelled" checked> Cancelled</label>
+        </div>
+        <div class="check-actions">
+          <button type="button" id="selectAllStatuses">Select all</button>
+          <button type="button" id="clearStatuses">Clear selection</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="filter-field">
+      <label for="searchFilter">Search activity</label>
+      <input id="searchFilter" type="search" placeholder="Search activity or remarks…">
+    </div>
+
+    <button class="btn" id="clearFiltersButton">Clear filters</button>
+  </section>
+
+  <div class="report-scope" id="reportScope"></div>
+
+  <!-- =======================================================
+       14. KPI SUMMARY
+       ======================================================= -->
+  <section>
+    <div class="section-heading">
+      <div>
+        <h2 id="overviewTitle">Institute-wide overview</h2>
+        <p>Summary based on selected department, month and status</p>
+      </div>
+      <p id="recordCount">0 activities</p>
+    </div>
+
+    <div class="kpi-grid">
+      <article class="kpi blue">
+        <div class="kpi-label">Total Activities</div>
+        <div class="kpi-value" id="kpiTotal">—</div>
+        <div class="kpi-note">Activities listed in reporting sheets</div>
+      </article>
+
+      <article class="kpi green">
+        <div class="kpi-label">Completed</div>
+        <div class="kpi-value" id="kpiCompleted">—</div>
+        <div class="kpi-note">Recorded as completed / conducted</div>
+      </article>
+
+      <article class="kpi red">
+        <div class="kpi-label">Not Conducted</div>
+        <div class="kpi-value" id="kpiNotConducted">—</div>
+        <div class="kpi-note">Includes blank or unfilled status fields</div>
+      </article>
+
+      <article class="kpi amber">
+        <div class="kpi-label">Postponed</div>
+        <div class="kpi-value" id="kpiPostponed">—</div>
+        <div class="kpi-note">Postponed / rescheduled activities</div>
+      </article>
+
+      <article class="kpi purple">
+        <div class="kpi-label">Compliance Rate</div>
+        <div class="kpi-value" id="kpiCompliance">—</div>
+        <div class="kpi-note">Completed activities ÷ total listed activities</div>
+      </article>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       15. MONTHLY AND STATUS CHARTS
+       ======================================================= -->
+  <section class="two-col spaced-panel">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Month-wise compliance trend</h3>
+        <span>Based on scheduled date</span>
+      </div>
+      <div class="chart-wrap"><canvas id="monthlyChart"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Overall status distribution</h3>
+        <span>Selected scope</span>
+      </div>
+      <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       16. DEPARTMENT COMPARISON
+       ======================================================= -->
+  <section class="panel spaced-panel">
+    <div class="panel-head">
+      <h3>Department-wise compliance comparison</h3>
+      <span>All reporting sheets in current filter</span>
+    </div>
+    <div class="chart-wrap short"><canvas id="departmentChart"></canvas></div>
+  </section>
+
+  <!-- =======================================================
+       17. MONTHLY SUMMARY TABLE
+       ======================================================= -->
+  <section class="panel spaced-panel">
+    <div class="panel-head">
+      <h3>Department-wise monthly compliance summary</h3>
+      <span>Completed / total activities</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Department / Unit</th>
+            <th>Month</th>
+            <th>Total</th>
+            <th>Completed</th>
+            <th>Not Conducted</th>
+            <th>Postponed</th>
+            <th>Cancelled</th>
+            <th>Compliance</th>
+          </tr>
+        </thead>
+        <tbody id="monthlySummaryBody">
+          <tr><td colspan="8" class="empty-state">Sign in to load the compliance data.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       18. ACTIVITY-LEVEL REGISTER
+       ======================================================= -->
+  <section class="panel spaced-panel">
+    <div class="panel-head">
+      <h3>Activity-level compliance register</h3>
+      <span>Original worksheet information</span>
+    </div>
+
+    <div class="table-toolbar">
+      <span id="activityTableCount">Showing 0 records</span>
+      <button class="btn" id="exportCsvButton">Export filtered CSV</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Department / Unit</th>
+            <th>Sl. No.</th>
+            <th>Scheduled Date</th>
+            <th>Activity as per Calendar</th>
+            <th>Normalised Status</th>
+            <th>Original Status</th>
+            <th>Actual Date</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody id="activityBody">
+          <tr><td colspan="8" class="empty-state">No data loaded.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    NSRIT IQAC · Academic Calendar Monthly Compliance Dashboard ·
+    Data source: institutional Google Spreadsheet
+  </footer>
+</main>
+
+<script>
+/* =============================================================
+   19. CONFIGURATION
+   Update the OAuth Client ID before publishing this file.
+   Do not add a client secret to frontend HTML.
+   ============================================================= */
+
+const CONFIG = {
+  SPREADSHEET_ID: "1CY7_fwzQFvqoWMKWtQ6ZjwAyVPZ4YI-sghNDaqlKUFg",
+
+  // Google Cloud Console > APIs & Services > Credentials
+  // Create an OAuth 2.0 Client ID of type "Web application".
+  CLIENT_ID: "708345608892-1ia8uflt3hvpoo14hdo44g560iv9ab0i.apps.googleusercontent.com",
+
+  SCOPES: "https://www.googleapis.com/auth/spreadsheets.readonly",
+
+  // Worksheet names in the institutional workbook.
+  SHEETS: [
+    "CSE", "CSM", "CSD", "ECE", "EEE",
+    "CE", "ME", "MBA", "BS&H", "IQAC", "MOOCs"
+  ],
+
+  // Nine academic departments; IQAC and MOOCs remain in institute total.
+  ACADEMIC_DEPARTMENTS: [
+    "CSE", "CSM", "CSD", "ECE", "EEE", "CE", "ME", "MBA", "BS&H"
+  ],
+
+  // Source columns: A=Sl.No, B=Date, C=Activity, D=Status,
+  // E=Actual Date, F=Remarks.
+  DATA_RANGE: "A2:F1000",
+
+  // Refresh every five minutes.
+  REFRESH_INTERVAL_MS: 5 * 60 * 1000
+};
+
+
+/* =============================================================
+   20. APPLICATION STATE
+   ============================================================= */
+
+let tokenClient = null;
+let accessToken = null;
+let refreshTimer = null;
+let allActivities = [];
+
+let monthlyChart = null;
+let statusChart = null;
+let departmentChart = null;
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
+const $ = id => document.getElementById(id);
+
+
+/* =============================================================
+   21. GENERAL UTILITIES
+   ============================================================= */
+
+function clean(value) {
+  return value === null || value === undefined ? "" : String(value).trim();
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function setStatus(message, state = "normal") {
+  $("statusMessage").textContent = message;
+  $("statusDot").className = `status-dot ${state}`;
+}
+
+function uniqueSorted(values) {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+}
+
+function statusClass(status) {
+  return status.toLowerCase().replaceAll(" ", "-");
+}
+
+
+/* =============================================================
+   22. DATE PARSING
+   Google Sheets API returns formatted date strings by default.
+   Handles DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY and YYYY-MM-DD.
+   ============================================================= */
+
+function parseDate(value) {
+  const text = clean(value);
+  if (!text) return null;
+
+  // DD-MM-YYYY, DD/MM/YYYY or DD.MM.YYYY
+  let match = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+
+  if (match) {
+    let year = Number(match[3]);
+    if (year < 100) year += 2000;
+
+    const date = new Date(year, Number(match[2]) - 1, Number(match[1]));
+    return isNaN(date) ? null : date;
+  }
+
+  // YYYY-MM-DD
+  match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+
+  if (match) {
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return isNaN(date) ? null : date;
+  }
+
+  // If a cell contains a date range or extra text, use its first date.
+  match = text.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+
+  if (match) {
+    let year = Number(match[3]);
+    if (year < 100) year += 2000;
+
+    const date = new Date(year, Number(match[2]) - 1, Number(match[1]));
+    return isNaN(date) ? null : date;
+  }
+
+  return null;
+}
+
+function formatDate(value) {
+  const date = parseDate(value);
+  if (!date) return clean(value) || "—";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+}
+
+function getMonthKey(value) {
+  const date = parseDate(value);
+  if (!date) return "Date not parsed";
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function getMonthLabel(key) {
+  if (key === "Date not parsed") return key;
+
+  const [year, month] = key.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+
+/* =============================================================
+   23. STATUS NORMALISATION
+   User's requested rule:
+   Blank or unfilled status = Not Conducted.
+
+   Negative phrases are checked before positive phrases to avoid
+   interpreting "Not Conducted" as "Conducted".
+   ============================================================= */
+
+function normaliseStatus(rawStatus) {
+  const status = clean(rawStatus).toLowerCase();
+
+  if (!status) return "Not Conducted";
+
+  if (
+    /\bnot\s+conducted\b/.test(status) ||
+    /\bnot\s+held\b/.test(status) ||
+    /\bnot\s+organised\b/.test(status) ||
+    /\bnot\s+organized\b/.test(status)
+  ) {
+    return "Not Conducted";
+  }
+
+  if (/\bcancelled\b|\bcanceled\b/.test(status)) {
+    return "Cancelled";
+  }
+
+  if (/\bpostponed\b|\brescheduled\b/.test(status)) {
+    return "Postponed";
+  }
+
+  if (
+    /\bcompleted\b|\bconducted\b|\bheld\b|\bparticipated\b|\battended\b|\bpreponed\b|\bdone\b/.test(status)
+  ) {
+    return "Completed";
+  }
+
+  // Unrecognised non-empty status is conservatively counted
+  // as Not Conducted. Original wording remains in the table.
+  return "Not Conducted";
+}
+
+
+/* =============================================================
+   24. GOOGLE OAUTH INITIALISATION
+   Spreadsheet access is requested using read-only scope.
+   The signed-in account must have permission to view the sheet.
+   ============================================================= */
+
+function initialiseGoogleAuth() {
+  if (!window.google?.accounts?.oauth2) {
+    setStatus("Google sign-in library did not load. Check internet access.", "error");
+    return;
+  }
+
+  if (
+    !CONFIG.CLIENT_ID ||
+    CONFIG.CLIENT_ID.includes("YOUR_GOOGLE_OAUTH")
+  ) {
+    setStatus("Add your Google OAuth Client ID in the CONFIG section.", "error");
+    $("signInButton").disabled = true;
+    return;
+  }
+
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.CLIENT_ID,
+    scope: CONFIG.SCOPES,
+    callback: handleTokenResponse,
+    error_callback: error => {
+      console.error("Google OAuth error:", error);
+      setStatus("Google sign-in was not completed. Please try again.", "error");
+    }
+  });
+
+  $("signInButton").disabled = false;
+  setStatus("Ready. Sign in with an authorised NSRIT Google account.", "normal");
+}
+
+function signInToGoogle() {
+  if (!tokenClient) {
+    setStatus("Google sign-in is not ready. Refresh the page and try again.", "error");
+    return;
+  }
+
+  // The first sign-in may request consent. Subsequent sign-ins may reuse
+  // the existing Google session where permitted by the browser.
+  tokenClient.requestAccessToken({
+    prompt: accessToken ? "" : "select_account"
+  });
+}
+
+async function handleTokenResponse(response) {
+  if (response.error) {
+    console.error(response);
+    setStatus("Google authentication failed. Please sign in again.", "error");
+    return;
+  }
+
+  accessToken = response.access_token;
+
+  $("signInButton").style.display = "none";
+  $("signOutButton").style.display = "inline-block";
+  $("refreshButton").disabled = false;
+
+  await loadAllWorksheets();
+  startAutoRefresh();
+}
+
+function signOutFromDashboard() {
+  clearInterval(refreshTimer);
+  refreshTimer = null;
+
+  if (accessToken && window.google?.accounts?.oauth2) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+
+  accessToken = null;
+  allActivities = [];
+
+  destroyAllCharts();
+  resetDashboard();
+
+  $("signInButton").style.display = "inline-block";
+  $("signOutButton").style.display = "none";
+  $("refreshButton").disabled = true;
+
+  setStatus("Signed out. Sign in to load the latest compliance data.", "normal");
+}
+
+
+/* =============================================================
+   25. GOOGLE SHEETS API — READ A WORKSHEET
+   Each worksheet is read separately using its worksheet name.
+   The spreadsheet is not made public by this method.
+   ============================================================= */
+
+function isRepeatedHeaderRow(row) {
+  const normalise = value =>
+    clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const cells = row.map(normalise);
+
+  const headerPatterns = [
+    ["slno", "sno", "serialno", "serialnumber"],
+    ["date", "scheduleddate", "activitydate"],
+    [
+      "activity",
+      "activityasperacademiccalendar",
+      "activityaspercalendar",
+      "nameofactivity"
+    ],
+    ["status", "activitystatus"],
+    ["actualdate"],
+    ["remarks", "remark"]
+  ];
+
+  let matches = 0;
+
+  headerPatterns.forEach(patterns => {
+    if (cells.some(cell => patterns.includes(cell))) {
+      matches++;
+    }
+  });
+
+  return matches >= 3;
+}
+
+async function readWorksheet(sheetName) {
+  const range = encodeURIComponent(`${sheetName}!${CONFIG.DATA_RANGE}`);
+
+  const url =
+    `https://sheets.googleapis.com/v4/spreadsheets/` +
+    `${CONFIG.SPREADSHEET_ID}/values/${range}?valueRenderOption=FORMATTED_VALUE`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`
+    }
+  });
+
+  if (response.status === 401) {
+    throw new Error("AUTH_EXPIRED");
+  }
+
+  if (response.status === 403) {
+    throw new Error(
+      `Access denied for worksheet ${sheetName}. Check the signed-in account's Google Sheet permission and API settings.`
+    );
+  }
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Unable to read ${sheetName}: ${response.status} ${detail}`);
+  }
+
+  const result = await response.json();
+  const rows = result.values || [];
+
+
+return rows
+  .filter(row =>
+    clean(row[2]) !== "" &&
+    !isRepeatedHeaderRow(row)
+  )
+  .map((row, index) => ({
+    department: sheetName,
+    serial: clean(row[0]) || String(index + 1),
+    scheduledDate: clean(row[1]),
+    activity: clean(row[2]),
+    originalStatus: clean(row[3]),
+    actualDate: clean(row[4]),
+    remarks: clean(row[5]),
+    status: normaliseStatus(row[3]),
+    month: getMonthKey(row[1])
+  }));
+
+}
+
+
+/* =============================================================
+   26. LOAD ALL 11 WORKSHEETS
+   Institute-wide figures include all 11 worksheets.
+   Department comparison can be limited to the nine academic
+   departments by changing the comparison logic below.
+   ============================================================= */
+
+async function loadAllWorksheets() {
+  if (!accessToken) {
+    setStatus("Sign in to load the institutional spreadsheet.", "normal");
+    return;
+  }
+
+  $("refreshButton").disabled = true;
+  setStatus("Retrieving all 11 worksheets from Google Sheets…", "loading");
+
+  try {
+    const sheetResults = await Promise.all(
+      CONFIG.SHEETS.map(sheetName => readWorksheet(sheetName))
+    );
+
+    allActivities = sheetResults.flat();
+
+    if (allActivities.length === 0) {
+      throw new Error("No activity records were found. Check the worksheet names and columns A–F.");
+    }
+
+    populateFilters();
+    renderDashboard();
+
+    setStatus(
+      `Connected · ${allActivities.length} activities · ${CONFIG.SHEETS.length} worksheets`,
+      "ready"
+    );
+
+    $("lastUpdated").textContent =
+      `Last updated: ${new Date().toLocaleString("en-IN")} · Google Sheets`;
+
+  } catch (error) {
+    console.error(error);
+
+    if (error.message === "AUTH_EXPIRED") {
+      accessToken = null;
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+
+      $("signInButton").style.display = "inline-block";
+      $("signOutButton").style.display = "none";
+      $("refreshButton").disabled = true;
+
+      setStatus("Google access expired. Please sign in again to refresh the dashboard.", "error");
+    } else {
+      setStatus(error.message || "Unable to load spreadsheet data.", "error");
+    }
+
+  } finally {
+    if (accessToken) $("refreshButton").disabled = false;
+  }
+}
+
+
+/* =============================================================
+   27. AUTOMATIC REFRESH
+   The dashboard refreshes every five minutes while the page
+   remains open. Refresh is also available manually.
+   ============================================================= */
+
+function startAutoRefresh() {
+  clearInterval(refreshTimer);
+
+  refreshTimer = setInterval(() => {
+    if (accessToken) loadAllWorksheets();
+  }, CONFIG.REFRESH_INTERVAL_MS);
+}
+
+
+/* =============================================================
+   28. FILTER OPTIONS
+   ============================================================= */
+
+function populateFilters() {
+  const departments = uniqueSorted(allActivities.map(row => row.department));
+  const months = uniqueSorted(allActivities.map(row => row.month).filter(month => month !== "Date not parsed"));
+  const currentDepartment = $("departmentFilter").value || "ALL";
+  const previouslySelected = new Set(getCheckedValues("monthCheckboxes"));
+
+  $("departmentFilter").innerHTML =
+    `<option value="ALL">All departments / units</option>` +
+    departments.map(department =>
+      `<option value="${escapeHtml(department)}">${escapeHtml(department)}</option>`
+    ).join("");
+
+  if (departments.includes(currentDepartment)) $("departmentFilter").value = currentDepartment;
+
+  $("monthCheckboxes").innerHTML = months.map(month => `
+    <label><input type="checkbox" value="${escapeHtml(month)}" checked>
+      ${escapeHtml(getMonthLabel(month))}</label>
+  `).join("");
+
+  if (previouslySelected.size) {
+    $("monthCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => {
+      input.checked = previouslySelected.has(input.value);
+    });
+  }
+  updateMultiFilterSummaries();
+}
+
+/* =============================================================
+   29. FILTERED DATA
+   ============================================================= */
+
+function getCheckedValues(containerId) {
+  return [...$(containerId).querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+}
+
+function updateMultiFilterSummaries() {
+  const monthInputs = [...$("monthCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedMonths = getCheckedValues("monthCheckboxes");
+  const statusInputs = [...$("statusCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedStatuses = getCheckedValues("statusCheckboxes");
+
+  $("monthFilterSummary").textContent =
+    !monthInputs.length || selectedMonths.length === monthInputs.length ? "All months" :
+    selectedMonths.length === 0 ? "No months selected" : `${selectedMonths.length} month(s) selected`;
+
+  $("statusFilterSummary").textContent =
+    selectedStatuses.length === statusInputs.length ? "All statuses" :
+    selectedStatuses.length === 0 ? "No statuses selected" : `${selectedStatuses.length} status(es) selected`;
+}
+
+function getFilterDescription() {
+  const department = $("departmentFilter").value;
+  const monthInputs = [...$("monthCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedMonths = getCheckedValues("monthCheckboxes");
+  const statusInputs = [...$("statusCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedStatuses = getCheckedValues("statusCheckboxes");
+  const monthText = (!monthInputs.length || selectedMonths.length === monthInputs.length)
+    ? "All scheduled months" : selectedMonths.map(getMonthLabel).join(", ") || "No months selected";
+  const statusText = selectedStatuses.length === statusInputs.length
+    ? "All activity statuses" : selectedStatuses.join(", ") || "No statuses selected";
+  return `Department: ${department === "ALL" ? "All departments / units" : department} | ${monthText} | ${statusText}`;
+}
+
+function getFilteredActivities() {
+  const department = $("departmentFilter").value;
+  const selectedMonths = getCheckedValues("monthCheckboxes");
+  const monthInputs = [...$("monthCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedStatuses = getCheckedValues("statusCheckboxes");
+  const statusInputs = [...$("statusCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const query = $("searchFilter").value.trim().toLowerCase();
+
+  return allActivities.filter(row => {
+    if (department !== "ALL" && row.department !== department) return false;
+    if (monthInputs.length && selectedMonths.length !== monthInputs.length && !selectedMonths.includes(row.month)) return false;
+    if (selectedStatuses.length !== statusInputs.length && !selectedStatuses.includes(row.status)) return false;
+    if (query && !`${row.activity} ${row.remarks} ${row.department} ${row.originalStatus}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+}
+
+/* =============================================================
+   30. SUMMARY CALCULATIONS
+   Compliance = Completed / Total listed activities * 100.
+   Blank status fields are included as Not Conducted.
+   ============================================================= */
+
+function summarise(records) {
+  const total = records.length;
+  const count = status => records.filter(row => row.status === status).length;
+  const completed = count("Completed");
+
+  return {
+    total,
+    completed,
+    notConducted: count("Not Conducted"),
+    postponed: count("Postponed"),
+    cancelled: count("Cancelled"),
+    compliance: total ? (completed / total) * 100 : 0
+  };
+}
+
+function groupBy(records, keyFunction) {
+  const groups = new Map();
+
+  records.forEach(record => {
+    const key = keyFunction(record);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(record);
+  });
+
+  return groups;
+}
+
+
+/* =============================================================
+   31. MAIN DASHBOARD RENDERER
+   ============================================================= */
+
+function renderDashboard() {
+  const records = getFilteredActivities();
+  const summary = summarise(records);
+  const selectedDepartment = $("departmentFilter").value;
+
+  $("overviewTitle").textContent =
+    selectedDepartment === "ALL"
+      ? "Institute-wide overview"
+      : `${selectedDepartment} — compliance overview`;
+
+  $("recordCount").textContent = `${records.length} activities`;
+  $("reportScope").textContent = `Report filters: ${getFilterDescription()} | Generated: ${new Date().toLocaleString("en-IN")}`;
+
+  $("kpiTotal").textContent = summary.total;
+  $("kpiCompleted").textContent = summary.completed;
+  $("kpiNotConducted").textContent = summary.notConducted;
+  $("kpiPostponed").textContent = summary.postponed;
+  $("kpiCompliance").textContent = `${summary.compliance.toFixed(1)}%`;
+
+  $("activityTableCount").textContent = `Showing ${records.length} records`;
+
+  renderMonthlyChart(records);
+  renderStatusChart(summary);
+  renderDepartmentChart(records);
+  renderMonthlySummary(records);
+  renderActivityTable(records);
+}
+
+
+/* =============================================================
+   32. CHART HELPERS
+   ============================================================= */
+
+function destroyChart(chart) {
+  if (chart) chart.destroy();
+}
+
+function destroyAllCharts() {
+  destroyChart(monthlyChart);
+  destroyChart(statusChart);
+  destroyChart(departmentChart);
+
+  monthlyChart = null;
+  statusChart = null;
+  departmentChart = null;
+}
+
+
+/* =============================================================
+   33. MONTH-WISE INSTITUTE / DEPARTMENT CHART
+   ============================================================= */
+
+function renderMonthlyChart(records) {
+  const grouped = groupBy(records, row => row.month);
+
+  const monthKeys = [...grouped.keys()]
+    .filter(key => key !== "Date not parsed")
+    .sort();
+
+  const labels = monthKeys.map(getMonthLabel);
+
+  const completed = monthKeys.map(key =>
+    grouped.get(key).filter(row => row.status === "Completed").length
+  );
+
+  const notConducted = monthKeys.map(key =>
+    grouped.get(key).filter(row => row.status === "Not Conducted").length
+  );
+
+  const postponed = monthKeys.map(key =>
+    grouped.get(key).filter(row => row.status === "Postponed").length
+  );
+
+  const cancelled = monthKeys.map(key =>
+    grouped.get(key).filter(row => row.status === "Cancelled").length
+  );
+
+  destroyChart(monthlyChart);
+
+  monthlyChart = new Chart($("monthlyChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Completed", data: completed, backgroundColor: "#16845b", borderRadius: 5 },
+        { label: "Not Conducted", data: notConducted, backgroundColor: "#d65b63", borderRadius: 5 },
+        { label: "Postponed", data: postponed, backgroundColor: "#e4a23b", borderRadius: 5 },
+        { label: "Cancelled", data: cancelled, backgroundColor: "#9aa5b5", borderRadius: 5 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { usePointStyle: true, boxWidth: 8, font: { size: 10 } }
+        }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          grid: { color: "#eef1f5" }
+        }
+      }
+    }
+  });
+}
+
+
+/* =============================================================
+   34. STATUS DISTRIBUTION DOUGHNUT
+   ============================================================= */
+
+function renderStatusChart(summary) {
+  destroyChart(statusChart);
+
+  statusChart = new Chart($("statusChart"), {
+    type: "doughnut",
+    data: {
+      labels: ["Completed", "Not Conducted", "Postponed", "Cancelled"],
+      datasets: [{
+        data: [
+          summary.completed,
+          summary.notConducted,
+          summary.postponed,
+          summary.cancelled
+        ],
+        backgroundColor: ["#16845b", "#d65b63", "#e4a23b", "#9aa5b5"],
+        borderWidth: 0,
+        hoverOffset: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "68%",
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { usePointStyle: true, boxWidth: 8, font: { size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+
+/* =============================================================
+   35. DEPARTMENT COMPARISON
+   Only the nine academic departments are included in this
+   comparison. IQAC and MOOCs remain in institute-wide totals.
+   ============================================================= */
+
+function renderDepartmentChart(records) {
+  const departmentRecords = records.filter(row =>
+    CONFIG.ACADEMIC_DEPARTMENTS.includes(row.department)
+  );
+
+  const grouped = groupBy(departmentRecords, row => row.department);
+
+  const entries = [...grouped.entries()].map(([name, rows]) => ({
+    name,
+    compliance: summarise(rows).compliance
+  })).sort((a, b) => b.compliance - a.compliance);
+
+  destroyChart(departmentChart);
+
+  departmentChart = new Chart($("departmentChart"), {
+    type: "bar",
+    data: {
+      labels: entries.map(entry => entry.name),
+      datasets: [{
+        label: "Compliance %",
+        data: entries.map(entry => Number(entry.compliance.toFixed(1))),
+        backgroundColor: "#4779e8",
+        borderRadius: 6,
+        barThickness: 18
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: context => `${context.raw}%` } }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 100,
+          ticks: { callback: value => `${value}%` },
+          grid: { color: "#eef1f5" }
+        },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+
+/* =============================================================
+   36. DEPARTMENT-WISE MONTHLY SUMMARY TABLE
+   Includes all reporting sheets so IQAC and MOOCs can also be
+   reviewed. The department chart above shows academic units only.
+   ============================================================= */
+
+function renderMonthlySummary(records) {
+  const groups = groupBy(
+    records,
+    row => `${row.department}|||${row.month}`
+  );
+
+  const summaryRows = [...groups.entries()].map(([key, rows]) => {
+    const [department, month] = key.split("|||");
+
+    return {
+      department,
+      month,
+      ...summarise(rows)
+    };
+  }).sort((a, b) =>
+    a.department.localeCompare(b.department) ||
+    a.month.localeCompare(b.month)
+  );
+
+  $("monthlySummaryBody").innerHTML = summaryRows.length
+    ? summaryRows.map(row => `
+      <tr>
+        <td class="dept-name">${escapeHtml(row.department)}</td>
+        <td>${escapeHtml(getMonthLabel(row.month))}</td>
+        <td>${row.total}</td>
+        <td>${row.completed}</td>
+        <td>${row.notConducted}</td>
+        <td>${row.postponed}</td>
+        <td>${row.cancelled}</td>
+        <td>
+          <strong>${row.compliance.toFixed(1)}%</strong>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${Math.min(100, row.compliance)}%"></div>
+          </div>
+        </td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="8" class="empty-state">No records for the selected filters.</td></tr>`;
+}
+
+
+/* =============================================================
+   37. ACTIVITY-LEVEL TABLE
+   Displays both the original status and the normalised status.
+   ============================================================= */
+
+function renderActivityTable(records) {
+  const sorted = [...records].sort((a, b) =>
+    a.department.localeCompare(b.department) ||
+    (parseDate(a.scheduledDate)?.getTime() || 0) -
+    (parseDate(b.scheduledDate)?.getTime() || 0)
+  );
+
+  $("activityBody").innerHTML = sorted.length
+    ? sorted.map(row => `
+      <tr>
+        <td class="dept-name">${escapeHtml(row.department)}</td>
+        <td>${escapeHtml(row.serial)}</td>
+        <td>${escapeHtml(formatDate(row.scheduledDate))}</td>
+        <td style="min-width:260px">${escapeHtml(row.activity)}</td>
+        <td>
+          <span class="pill ${statusClass(row.status)}">
+            ${escapeHtml(row.status)}
+          </span>
+        </td>
+        <td>${escapeHtml(row.originalStatus || "Blank")}</td>
+        <td>${escapeHtml(formatDate(row.actualDate))}</td>
+        <td style="min-width:180px">${escapeHtml(row.remarks || "—")}</td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="8" class="empty-state">No activities match the selected filters.</td></tr>`;
+}
+
+
+/* =============================================================
+   38. CSV EXPORT
+   Exports the currently filtered activity register.
+   ============================================================= */
+
+function exportFilteredCSV() {
+  const records = getFilteredActivities();
+
+  const headers = [
+    "Department",
+    "Sl No",
+    "Scheduled Date",
+    "Activity",
+    "Original Status",
+    "Normalised Status",
+    "Actual Date",
+    "Remarks"
+  ];
+
+  const rows = records.map(row => [
+    row.department,
+    row.serial,
+    row.scheduledDate,
+    row.activity,
+    row.originalStatus,
+    row.status,
+    row.actualDate,
+    row.remarks
+  ]);
+
+  const csv = [headers, ...rows]
+    .map(row => row.map(value =>
+      `"${String(value ?? "").replaceAll('"', '""')}"`
+    ).join(","))
+    .join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const downloadUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+
+  anchor.href = downloadUrl;
+  anchor.download = "NSRIT_IQAC_Academic_Calendar_Compliance.csv";
+  anchor.click();
+
+  URL.revokeObjectURL(downloadUrl);
+}
+
+
+/* =============================================================
+   39. RESET VIEW
+   ============================================================= */
+
+function resetDashboard() {
+  $("kpiTotal").textContent = "—";
+  $("kpiCompleted").textContent = "—";
+  $("kpiNotConducted").textContent = "—";
+  $("kpiPostponed").textContent = "—";
+  $("kpiCompliance").textContent = "—";
+
+  $("recordCount").textContent = "0 activities";
+  $("activityTableCount").textContent = "Showing 0 records";
+
+  $("monthlySummaryBody").innerHTML =
+    `<tr><td colspan="8" class="empty-state">Sign in to load the compliance data.</td></tr>`;
+
+  $("activityBody").innerHTML =
+    `<tr><td colspan="8" class="empty-state">No data loaded.</td></tr>`;
+}
+
+
+/* =============================================================
+   40. EVENT LISTENERS
+   ============================================================= */
+
+$("departmentFilter").addEventListener("change", renderDashboard);
+
+["monthCheckboxes", "statusCheckboxes"].forEach(id => {
+  $(id).addEventListener("change", () => { updateMultiFilterSummaries(); renderDashboard(); });
+});
+
+$("selectAllMonths").addEventListener("click", () => {
+  $("monthCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = true);
+  updateMultiFilterSummaries(); renderDashboard();
+});
+$("clearMonths").addEventListener("click", () => {
+  $("monthCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = false);
+  updateMultiFilterSummaries(); renderDashboard();
+});
+$("selectAllStatuses").addEventListener("click", () => {
+  $("statusCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = true);
+  updateMultiFilterSummaries(); renderDashboard();
+});
+$("clearStatuses").addEventListener("click", () => {
+  $("statusCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = false);
+  updateMultiFilterSummaries(); renderDashboard();
+});
+
+$("searchFilter").addEventListener("input", renderDashboard);
+
+$("clearFiltersButton").addEventListener("click", () => {
+  $("departmentFilter").value = "ALL";
+  $("monthCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = true);
+  $("statusCheckboxes").querySelectorAll('input[type="checkbox"]').forEach(input => input.checked = true);
+  $("searchFilter").value = "";
+  updateMultiFilterSummaries(); renderDashboard();
+});
+
+$("refreshButton").addEventListener("click", loadAllWorksheets);
+$("signInButton").addEventListener("click", signInToGoogle);
+$("signOutButton").addEventListener("click", signOutFromDashboard);
+$("printButton").addEventListener("click", () => window.print());
+$("exportCsvButton").addEventListener("click", exportFilteredCSV);
+
+
+/* =============================================================
+   41. STARTUP
+   Wait until Google Identity Services is available.
+   ============================================================= */
+
+function waitForGoogleIdentity() {
+  if (window.google?.accounts?.oauth2) {
+    initialiseGoogleAuth();
+    return;
+  }
+
+  setTimeout(waitForGoogleIdentity, 250);
+}
+
+window.addEventListener("load", () => {
+  updateMultiFilterSummaries();
+  waitForGoogleIdentity();
+});
+
+/* =============================================================
+   42. DISABLE RIGHT-CLICK AND COMMON INSPECTION SHORTCUTS
+   Note: This is only a casual-use deterrent.
+   ============================================================= */
+
+// Disable right-click context menu
+document.addEventListener("contextmenu", function(event) {
+  event.preventDefault();
+});
+
+// Disable common browser inspection shortcuts
+document.addEventListener("keydown", function(event) {
+  const key = event.key.toLowerCase();
+
+  if (
+    event.key === "F12" ||
+    (event.ctrlKey && event.shiftKey &&
+      ["i", "j", "c"].includes(key)) ||
+    (event.ctrlKey && key === "u")
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+});
+
+</script>
+</body>
+</html>
