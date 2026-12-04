@@ -1091,12 +1091,15 @@ function groupBy(records, keyFunction) {
 function renderDashboard() {
   const records = getFilteredActivities();
   const summary = summarise(records);
-  const selectedDepartment = $("departmentFilter").value;
+  const departmentInputs = [...$("departmentCheckboxes").querySelectorAll('input[type="checkbox"]')];
+  const selectedDepartments = getCheckedValues("departmentCheckboxes");
 
   $("overviewTitle").textContent =
-    selectedDepartment === "ALL"
+    !departmentInputs.length || selectedDepartments.length === departmentInputs.length
       ? "Institute-wide overview"
-      : `${selectedDepartment} — compliance overview`;
+      : selectedDepartments.length === 0
+        ? "No departments selected"
+        : `${selectedDepartments.length} department(s) — compliance overview`;
 
   $("recordCount").textContent = `${records.length} activities`;
   $("reportScope").textContent = `Report filters: ${getFilterDescription()} | Generated: ${new Date().toLocaleString("en-IN")}`;
