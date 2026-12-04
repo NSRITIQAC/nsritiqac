@@ -763,6 +763,37 @@ function signOutFromDashboard() {
    The spreadsheet is not made public by this method.
    ============================================================= */
 
+function isRepeatedHeaderRow(row) {
+  const normalise = value =>
+    clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const cells = row.map(normalise);
+
+  const headerPatterns = [
+    ["slno", "sno", "serialno", "serialnumber"],
+    ["date", "scheduleddate", "activitydate"],
+    [
+      "activity",
+      "activityasperacademiccalendar",
+      "activityaspercalendar",
+      "nameofactivity"
+    ],
+    ["status", "activitystatus"],
+    ["actualdate"],
+    ["remarks", "remark"]
+  ];
+
+  let matches = 0;
+
+  headerPatterns.forEach(patterns => {
+    if (cells.some(cell => patterns.includes(cell))) {
+      matches++;
+    }
+  });
+
+  return matches >= 3;
+}
+
 async function readWorksheet(sheetName) {
   const range = encodeURIComponent(`${sheetName}!${CONFIG.DATA_RANGE}`);
 
@@ -795,19 +826,24 @@ async function readWorksheet(sheetName) {
   const result = await response.json();
   const rows = result.values || [];
 
-  return rows
-    .filter(row => clean(row[2]) !== "")
-    .map((row, index) => ({
-      department: sheetName,
-      serial: clean(row[0]) || String(index + 1),
-      scheduledDate: clean(row[1]),
-      activity: clean(row[2]),
-      originalStatus: clean(row[3]),
-      actualDate: clean(row[4]),
-      remarks: clean(row[5]),
-      status: normaliseStatus(row[3]),
-      month: getMonthKey(row[1])
-    }));
+
+return rows
+  .filter(row =>
+    clean(row[2]) !== "" &&
+    !isRepeatedHeaderRow(row)
+  )
+  .map((row, index) => ({
+    department: sheetName,
+    serial: clean(row[0]) || String(index + 1),
+    scheduledDate: clean(row[1]),
+    activity: clean(row[2]),
+    originalStatus: clean(row[3]),
+    actualDate: clean(row[4]),
+    remarks: clean(row[5]),
+    status: normaliseStatus(row[3]),
+    month: getMonthKey(row[1])
+  }));
+
 }
 
 
