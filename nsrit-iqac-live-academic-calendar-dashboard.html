@@ -271,17 +271,12 @@
   <section class="notice" id="setupNotice">
     <div class="notice-icon">🔐</div>
     <div>
-      <h2>Secure access to the institutional spreadsheet</h2>
+      <h2>Secure access</h2>
       <p>
-        This dashboard is publicly hosted, but the spreadsheet data is read only
-        after an authorised NSRIT Google account signs in. The account must already
-        have permission to view the source Google Sheet. Only read-only spreadsheet
-        access is requested.
+        This dashboard data is read only
+        after an authorised NSRIT Google account signs in.
       </p>
-      <p style="margin-top:7px">
-        First deployment requires a Google Cloud OAuth Web Client ID in the
-        <code>CONFIG</code> section of this HTML file.
-      </p>
+    
     </div>
   </section>
 
@@ -1421,6 +1416,31 @@ function waitForGoogleIdentity() {
 }
 
 window.addEventListener("load", waitForGoogleIdentity);
+
+/* =============================================================
+   42. DISABLE RIGHT-CLICK AND COMMON INSPECTION SHORTCUTS
+   Note: This is only a casual-use deterrent.
+   ============================================================= */
+
+// Disable right-click context menu
+document.addEventListener("contextmenu", function(event) {
+  event.preventDefault();
+});
+
+// Disable common browser inspection shortcuts
+document.addEventListener("keydown", function(event) {
+  const key = event.key.toLowerCase();
+
+  if (
+    event.key === "F12" ||
+    (event.ctrlKey && event.shiftKey &&
+      ["i", "j", "c"].includes(key)) ||
+    (event.ctrlKey && key === "u")
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+});
 
 </script>
 </body>
